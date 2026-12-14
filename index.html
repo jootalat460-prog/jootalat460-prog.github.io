@@ -48,6 +48,23 @@ h1,h2,h3,p{margin:0}
 @keyframes sweep{from{transform:translateX(-26%) rotate(6deg)}to{transform:translateX(26%) rotate(6deg)}}
 @keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
 
+/* ---------- rsvp ---------- */
+.rsvp{max-width:430px;margin:0 auto}
+.rsvp .field{margin-top:18px;text-align:start}
+.rsvp label{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-dim);margin-bottom:8px}
+.rsvp input,.rsvp select{width:100%;min-height:52px;padding:12px 16px;border-radius:12px;
+  border:1px solid rgba(217,185,120,.42);background:rgba(15,3,7,.72);color:var(--cream);
+  font:inherit;font-size:17px;appearance:none;-webkit-appearance:none}
+.rsvp select{background-image:linear-gradient(45deg,transparent 50%,var(--gold) 50%),linear-gradient(135deg,var(--gold) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 22px,calc(100% - 14px) 22px;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
+.rsvp input:focus,.rsvp select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,185,120,.14)}
+.rsvp .btn{width:100%;margin-top:26px}
+.rsvp .btn[disabled]{opacity:.7}
+.rsvp__bot{display:none}
+.rsvp__note{margin-top:16px;font-size:12px;letter-spacing:.06em;color:rgba(246,237,223,.45);line-height:1.7}
+.rsvp__done{font-size:19px;line-height:1.9;color:var(--gold2)}
+.rsvp__done span{display:block;margin-top:10px;font-size:14px;color:var(--cream-dim)}
+
 /* ---------- curtain gate ---------- */
 .gate{position:fixed;inset:0;z-index:50;overflow:hidden;background:var(--wine3)}
 html:not(.js) .gate{display:none}
@@ -381,6 +398,43 @@ html.js .reveal.in{opacity:1;transform:none}
     </div>
   </div>
 </section>
+<!-- rsvp -->
+<section class="sec sec--veil" id="rsvp">
+  <div class="wrap">
+    <div class="sec__head reveal">
+      <p class="sec__label">RSVP</p>
+      <h2>Will you join us?</h2>
+      <div class="orn" aria-hidden="true"><i></i><b></b><i></i></div>
+    </div>
+    <form class="rsvp reveal" id="rsvpForm" action="https://api.web3forms.com/submit" method="POST" novalidate>
+      <input type="hidden" name="access_key" value="e4a1706e-4378-4de7-881f-892c667b22d3">
+      <input type="hidden" name="subject" value="New RSVP - Tamer and Mahitab wedding">
+      <input type="hidden" name="from_name" value="Wedding invitation">
+      <input type="hidden" name="redirect" value="https://jootalat460-prog.github.io/?open=1&amp;rsvp=1#rsvp">
+      <input type="checkbox" name="botcheck" class="rsvp__bot" tabindex="-1" autocomplete="off">
+      <div class="field">
+        <label for="rsvpName">Name</label>
+        <input id="rsvpName" name="name" type="text" autocomplete="name" placeholder="Your full name" required>
+      </div>
+      <div class="field">
+        <label for="rsvpGuests">Number of guests</label>
+        <select id="rsvpGuests" name="guests" required>
+          <option value="" selected disabled>Choose</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+        </select>
+      </div>
+      <button class="btn" type="submit">Send RSVP</button>
+      <p class="rsvp__note">One reply per household is plenty.</p>
+    </form>
+    <p class="rsvp__done" id="rsvpDone" hidden>Thank you, we cannot wait to celebrate with you.<span>Your reply has been received.</span></p>
+  </div>
+</section>
+
 <!-- dress code -->
 <section class="sec" id="dress">
   <div class="wrap">
@@ -500,8 +554,42 @@ html.js .reveal.in{opacity:1;transform:none}
     }, 450);
   }
 
+  /* 5. rsvp */
+  function initRsvp(){
+    var form = document.getElementById('rsvpForm');
+    if (!form) return;
+    var done = document.getElementById('rsvpDone');
+    if (done && location.search.indexOf('rsvp=1') > -1){ form.hidden = true; done.hidden = false; }
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      if (!form.reportValidity()) return;
+      var btn = form.querySelector('button[type="submit"]');
+      var label = btn ? btn.textContent : '';
+      if (btn){ btn.disabled = true; btn.textContent = 'Sending...'; }
+      var fd = new FormData(form);
+      var payload = {
+        access_key: fd.get('access_key'),
+        subject: fd.get('subject'),
+        from_name: fd.get('from_name'),
+        name: fd.get('name'),
+        guests: fd.get('guests')
+      };
+      fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) })
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if (!j || !j.success) throw new Error('not ok');
+          form.hidden = true;
+          if (done){ done.hidden = false; done.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        })
+        .catch(function(){
+          if (btn){ btn.disabled = false; btn.textContent = label; }
+          form.submit();
+        });
+    });
+  }
+
   /* run each part on its own, and if any part fails, show everything it might have hidden */
-  var steps = [initCountdown, initReveal];
+  var steps = [initCountdown, initReveal, initRsvp];
   for (var i=0;i<steps.length;i++){
     try { steps[i](); }
     catch(e){
